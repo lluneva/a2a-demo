@@ -10,6 +10,7 @@
     "concierge": "tsx watch src/healthcareAgent.ts",
     "client": "tsx src/client.ts",
     "ui": "tsx watch src/webUi.ts",
+    "dev": "concurrently -k --names policy,provider,research,concierge,ui -c blue,green,yellow,magenta,cyan \"npm:policy\" \"npm:provider\" \"npm:research\" \"npm:concierge\" \"npm:ui\"",
     "typecheck": "tsc -p ."
   },
   "keywords": [],
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "concurrently": "^10.1.0",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
