@@ -8,6 +8,8 @@
     "skipLibCheck": true,
     "noEmit": true,
     "types": ["node"],
-    "resolveJsonModule": true
+    "resolveJsonModule": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "vue"
   }
 }

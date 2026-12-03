@@ -30,14 +30,19 @@ export function textOf(message: Message): string {
     .join("");
 }
 
-export function agentMessage(text: string, taskId = "", contextId = ""): Message {
+export function agentMessage(
+  text: string,
+  taskId = "",
+  contextId = "",
+  metadata?: Record<string, unknown>,
+): Message {
   return {
     messageId: randomUUID(),
     contextId,
     taskId,
     role: Role.ROLE_AGENT,
     parts: [{ content: { $case: "text", value: text }, metadata: undefined, filename: "", mediaType: "text/plain" }],
-    metadata: undefined,
+    metadata,
     extensions: [],
     referenceTaskIds: [],
   };
@@ -58,7 +63,8 @@ export async function askAgent(baseUrl: string, text: string): Promise<string> {
 }
 
 // ---- Serving an agent over A2A ----
-export type Handler = (prompt: string, ctx: { contextId: string }) => Promise<string>;
+export type HandlerResult = string | { text: string; metadata?: Record<string, unknown> };
+export type Handler = (prompt: string, ctx: { contextId: string }) => Promise<HandlerResult>;
 
 export function serveAgent(opts: {
   name: string;
@@ -87,13 +93,20 @@ export function serveAgent(opts: {
   const executor: AgentExecutor = {
     async execute(ctx: RequestContext, bus: ExecutionEventBus) {
       let reply: string;
+      let metadata: Record<string, unknown> | undefined;
       try {
-        reply = await opts.handler(textOf(ctx.userMessage), { contextId: ctx.contextId });
+        const result = await opts.handler(textOf(ctx.userMessage), { contextId: ctx.contextId });
+        if (typeof result === "string") {
+          reply = result;
+        } else {
+          reply = result.text;
+          metadata = result.metadata;
+        }
       } catch (err) {
         console.error(`[${opts.name}]`, err);
         reply = `Error: ${err instanceof Error ? err.message : String(err)}`;
       }
-      bus.publish(AgentEvent.message(agentMessage(reply, ctx.taskId, ctx.contextId)));
+      bus.publish(AgentEvent.message(agentMessage(reply, ctx.taskId, ctx.contextId, metadata)));
     },
     cancelTask: async () => {},
   };
@@ -113,10 +126,20 @@ export interface Tool {
   run: (args: any) => Promise<string>;
 }
 
+export interface ToolCallTrace {
+  name: string;
+  args: unknown;
+  output: string;
+}
+
 export async function runWithTools(
   messages: OpenAI.Chat.ChatCompletionMessageParam[],
   tools: Tool[],
-  opts: { maxIterations?: number; log?: (line: string) => void } = {},
+  opts: {
+    maxIterations?: number;
+    log?: (line: string) => void;
+    onToolCall?: (trace: ToolCallTrace) => void;
+  } = {},
 ): Promise<string> {
   const log = opts.log ?? (() => {});
   const specs = tools.map((t) => ({
@@ -139,14 +162,16 @@ export async function runWithTools(
       if (call.type !== "function") continue;
       const tool = tools.find((t) => t.name === call.function.name);
       let output: string;
+      let args: unknown = {};
       try {
-        const args = JSON.parse(call.function.arguments || "{}");
+        args = JSON.parse(call.function.arguments || "{}");
         log(`${call.function.name} (request): ${call.function.arguments.slice(0, 400)}`);
         output = tool ? await tool.run(args) : `Unknown tool ${call.function.name}`;
       } catch (err) {
         output = `Tool error: ${err instanceof Error ? err.message : String(err)}`;
       }
       log(`${call.function.name} (response): ${output.slice(0, 400)}`);
+      opts.onToolCall?.({ name: call.function.name, args, output });
       messages.push({ role: "tool", tool_call_id: call.id, content: output });
     }
   }

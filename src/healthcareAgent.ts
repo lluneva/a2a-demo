@@ -1,5 +1,5 @@
 import type OpenAI from "openai";
-import { askAgent, runWithTools, serveAgent, type Tool } from "./common.js";
+import { askAgent, runWithTools, serveAgent, type Tool, type ToolCallTrace } from "./common.js";
 
 const POLICY_URL = process.env.POLICY_URL ?? "http://localhost:8002";
 const RESEARCH_URL = process.env.RESEARCH_URL ?? "http://localhost:8004";
@@ -56,10 +56,16 @@ serveAgent({
     let history = memories.get(contextId);
     if (!history) memories.set(contextId, (history = [{ role: "system", content: INSTRUCTIONS }]));
     history.push({ role: "user", content: prompt });
+
+    // Record each handoff to a sub-agent so the UI can visualize what happened behind the scenes.
+    const handoffs: ToolCallTrace[] = [];
     const answer = await runWithTools(history, tools, {
       maxIterations: 20,
       log: (l) => console.log("[Concierge]", l),
+      onToolCall: (trace) => {
+        if (trace.name.startsWith("handoff_to_")) handoffs.push(trace);
+      },
     });
-    return answer;
+    return { text: answer, metadata: handoffs.length ? { handoffs } : undefined };
   },
 });

@@ -4,11 +4,12 @@
   "description": "",
   "main": "src/healthcareAgent.ts",
   "scripts": {
-    "policy": "tsx src/policyAgent.ts",
-    "provider": "tsx src/providerAgent.ts",
-    "research": "tsx src/researchAgent.ts",
-    "concierge": "tsx src/healthcareAgent.ts",
+    "policy": "tsx watch src/policyAgent.ts",
+    "provider": "tsx watch src/providerAgent.ts",
+    "research": "tsx watch src/researchAgent.ts",
+    "concierge": "tsx watch src/healthcareAgent.ts",
     "client": "tsx src/client.ts",
+    "ui": "tsx watch src/webUi.ts",
     "typecheck": "tsc -p ."
   },
   "keywords": [],
@@ -22,11 +23,13 @@
     "express": "^5.3.0",
     "openai": "^7.69.0",
     "pdf-parse": "^2.4.5",
+    "vue": "^3.5.47",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
     "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
     "tsx": "^4.23.15",
     "typescript": "^7.0.2"
   }

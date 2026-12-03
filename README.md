@@ -84,13 +84,41 @@ npm run client -- http://localhost:8002 "What is my deductible?"
 npm run client -- http://localhost:8003 "Find cardiologists in Atlanta, GA"
 ```
 
+### Web UI (recommended for trying it out)
+
+Instead of the CLI, you can use a browser chat UI built with Vue (written as TSX components, bundled with esbuild — see [Web UI internals](#web-ui-internals)). It only talks to the Healthcare Concierge (`http://localhost:8001` by default) — the Concierge decides on its own whether to hand off to PolicyAgent/ProviderAgent/ResearchAgent, so make sure those are running too if you want full answers.
+
+```bash
+npm run ui
+```
+
+Then open [http://localhost:8000](http://localhost:8000) in your browser. The UI keeps the conversation's `contextId` so follow-up questions stay in the same conversation (matching the Concierge's per-context memory); use "New conversation" to reset it.
+
+Each agent reply includes a collapsible **"Behind the scenes"** panel showing exactly which sub-agents the Concierge called, what task it sent each one, and what each one replied — so you can see the handoffs happening in real time instead of just the final answer.
+
+### Development: auto-restart and live reload
+
+All server scripts (`policy`, `provider`, `research`, `concierge`, `ui`) run via `tsx watch`, which restarts the process whenever any file it imports changes (including shared files like `src/common.ts`) — no need to manually stop/restart an agent after editing its code.
+
+The web UI goes one step further: the browser polls a `/__health` endpoint and automatically reloads the page once it detects the server restarted (e.g. after editing `src/web/App.tsx`), so the browser always reflects the latest bundle.
+
+### Web UI internals
+
+The browser app lives in `src/web/` and is written as Vue components in TSX (`vue/jsx-runtime`, Composition API) rather than Vue templates:
+
+- `src/web/App.tsx` — the chat UI component (message list, input, trace panel)
+- `src/web/main.tsx` — mounts `App` onto `public/index.html`'s `#root`
+- `src/web/types.ts` — shared `/api/chat` request/response types (used by both `webUi.ts` and `App.tsx`)
+
+`src/webUi.ts` (the Express server) bundles `src/web/main.tsx` with `esbuild` at startup (`bundle: true, platform: "browser", jsx: "automatic", jsxImportSource: "vue"`) and serves the result at `/app.js` — no separate frontend build step or dev server is needed.
+
 ## Environment variables
 
 | Variable | Default | Used by | Description |
 |---|---|---|---|
 | `LLM_API_KEY` / `OPENAI_API_KEY` | `missing` | all LLM-backed agents | API key for the OpenAI-compatible endpoint |
 | `LLM_BASE_URL` | Gemini OpenAI-compatible endpoint | all LLM-backed agents | Base URL of the OpenAI-compatible API |
-| `LLM_MODEL` | `gemini-2.5-flash-lite` | all LLM-backed agents | Model name to use |
+| `LLM_MODEL` | `gemini-3.5-flash-lite` | all LLM-backed agents | Model name to use |
 | `SERPER_API_KEY` | _(none)_ | ResearchAgent | API key for Serper web search; without it ResearchAgent replies with "No Serper API Key Provided" |
 | `PORT` | `8001` | Healthcare Concierge | Port the concierge agent listens on |
 | `POLICY_PORT` | `8002` | PolicyAgent | Port PolicyAgent listens on |
@@ -99,15 +127,18 @@ npm run client -- http://localhost:8003 "Find cardiologists in Atlanta, GA"
 | `POLICY_URL` | `http://localhost:8002` | Healthcare Concierge | Where to reach PolicyAgent |
 | `PROVIDER_URL` | `http://localhost:8003` | Healthcare Concierge | Where to reach ProviderAgent |
 | `RESEARCH_URL` | `http://localhost:8004` | Healthcare Concierge | Where to reach ResearchAgent |
+| `UI_PORT` | `8000` | Web UI | Port the web chat UI listens on |
+| `CONCIERGE_URL` | `http://localhost:8001` | Web UI | Where the web chat UI reaches the Healthcare Concierge |
 
 ## Scripts
 
 | Script | Description |
 |---|---|
-| `npm run concierge` | Start the Healthcare Concierge orchestrator agent |
-| `npm run policy` | Start PolicyAgent |
-| `npm run provider` | Start ProviderAgent |
-| `npm run research` | Start ResearchAgent |
+| `npm run concierge` | Start the Healthcare Concierge orchestrator agent (watch mode) |
+| `npm run policy` | Start PolicyAgent (watch mode) |
+| `npm run provider` | Start ProviderAgent (watch mode) |
+| `npm run research` | Start ResearchAgent (watch mode) |
+| `npm run ui` | Start the browser chat UI (watch mode; talks to the Concierge only) |
 | `npm run client -- <url> <prompt>` | Send a prompt to any running agent via A2A |
 | `npm run typecheck` | Type-check the project with `tsc` |
 
@@ -117,6 +148,9 @@ npm run client -- http://localhost:8003 "Find cardiologists in Atlanta, GA"
 data/
   2026AnthemgHIPSBC.pdf   # sample insurance benefits summary consulted by PolicyAgent
   doctors.json            # sample provider directory served via MCP by ProviderAgent
+public/                   # static assets served by webUi.ts
+  index.html              # HTML shell (mounts the Vue app, polls /__health for live reload)
+  style.css               # chat UI styles
 src/
   client.ts               # CLI A2A client
   common.ts               # shared LLM/A2A/MCP helpers
@@ -125,4 +159,10 @@ src/
   providerAgent.ts         # ProviderAgent (queries doctors.json via MCP)
   researchAgent.ts         # ResearchAgent (web search via Serper)
   mcpServer.ts             # MCP stdio server exposing the list_doctors tool
+  webUi.ts                 # Express server: bundles and serves the Vue UI, proxies /api/chat to the Concierge
+  web/
+    App.tsx                # Chat UI component (Vue + TSX)
+    main.tsx               # Mounts App onto #root
+    types.ts               # Shared /api/chat request/response types
+    vue-jsx.d.ts            # Type augmentation for Vue JSX children (see comments in file)
 ```

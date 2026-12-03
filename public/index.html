@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Healthcare Concierge</title>
+<link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div id="root"></div>
+  <script>
+    // Dev-only auto-refresh: polls /__health and reloads the page once the
+    // server's build id changes, i.e. after `tsx watch` restarts webUi.ts
+    // following an edit to its source (App.tsx, common.ts, etc.).
+    (function () {
+      var knownBuildId = null;
+      setInterval(function () {
+        fetch("/__health")
+          .then(function (res) {
+            return res.json();
+          })
+          .then(function (data) {
+            if (knownBuildId === null) {
+              knownBuildId = data.buildId;
+            } else if (data.buildId !== knownBuildId) {
+              location.reload();
+            }
+          })
+          .catch(function () {
+            // Server is mid-restart; ignore and retry on the next tick.
+          });
+      }, 1000);
+    })();
+  </script>
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
