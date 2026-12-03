@@ -45,12 +45,18 @@ A multi-agent healthcare concierge demo built on the [A2A (Agent-to-Agent) proto
 npm install
 ```
 
-Set the required environment variables (see [Environment variables](#environment-variables) below), for example:
+Copy [.env.example](.env.example) to `.env` and fill in your values (see [Environment variables](#environment-variables) below):
 
 ```bash
-export LLM_API_KEY="your-gemini-or-openai-key"
-export SERPER_API_KEY="your-serper-key"   # optional, enables ResearchAgent web search
+cp .env.example .env
 ```
+
+```env
+LLM_API_KEY=your-gemini-or-openai-key
+SERPER_API_KEY=your-serper-key   # optional, enables ResearchAgent web search
+```
+
+`.env` is loaded automatically at startup (via `dotenv`, imported in `src/common.ts`) and is gitignored, so there's no need to `export` anything manually.
 
 ## Running the demo
 

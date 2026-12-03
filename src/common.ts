@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import "dotenv/config";
 import express from "express";
 import OpenAI from "openai";
 import { A2A_PROTOCOL_VERSION, AGENT_CARD_PATH, Role, type AgentCard, type Message } from "@a2a-js/sdk";
@@ -14,8 +15,9 @@ import { agentCardHandler, jsonRpcHandler, UserBuilder } from "@a2a-js/sdk/serve
 import { ClientFactory } from "@a2a-js/sdk/client";
 
 // ---- LLM (any OpenAI-compatible endpoint) ----
-// Defaults to Gemini's OpenAI-compatible API, as the original used gemini-2.5-flash-lite.
-export const MODEL = process.env.LLM_MODEL ?? "gemini-2.5-flash-lite";
+// Defaults to Gemini's OpenAI-compatible API. gemini-2.5-flash-lite has been
+// retired by Google for new users in favor of gemini-3.5-flash-lite.
+export const MODEL = process.env.LLM_MODEL ?? "gemini-3.5-flash-lite";
 export const llm = new OpenAI({
   apiKey: process.env.LLM_API_KEY ?? process.env.OPENAI_API_KEY ?? "missing",
   baseURL: process.env.LLM_BASE_URL ?? "https://generativelanguage.googleapis.com/v1beta/openai/",
